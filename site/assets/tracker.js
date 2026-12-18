@@ -1,0 +1,62 @@
+// Open Source Radar: the claim tracker for issues you are working on.
+// Pure functions over a storage object so scripts/site_tracker.test.mjs can run them in Node.
+(() => {
+  "use strict";
+
+  const KEY = "radar-tracked-issues";
+  const STATUSES = ["claimed", "forked", "pr", "merged"];
+
+  function isPlainObject(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  }
+
+  // Missing, broken or non-object JSON means nothing is tracked yet.
+  function load(storage) {
+    try {
+      const state = JSON.parse(storage.getItem(KEY) || "{}");
+      return isPlainObject(state) ? state : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  // Tracking an issue that is already tracked keeps its progress instead of resetting it.
+  function track(state, issue, today) {
+    const next = { ...state };
+    if (!issue || !issue.url || next[issue.url]) return next;
+    next[issue.url] = {
+      status: STATUSES[0],
+      repo: issue.repo || "",
+      title: issue.title || "",
+      updated: today,
+    };
+    return next;
+  }
+
+  // An unknown status or an untracked issue leaves the copy alone, so stale UI can't corrupt the list.
+  function setStatus(state, url, status, today) {
+    const next = { ...state };
+    if (!next[url] || !STATUSES.includes(status)) return next;
+    next[url] = { ...next[url], status, updated: today };
+    return next;
+  }
+
+  function untrack(state, url) {
+    const next = { ...state };
+    delete next[url];
+    return next;
+  }
+
+  // An empty tracker removes the key, the way saved issues drop theirs.
+  function save(storage, state) {
+    try {
+      if (Object.keys(state).length) storage.setItem(KEY, JSON.stringify(state));
+      else storage.removeItem(KEY);
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  const api = { STATUSES, load, track, setStatus, untrack, save };
+  if (typeof window !== "undefined") window.RadarTracker = api;
+  if (typeof globalThis !== "undefined") globalThis.RadarTracker = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})();
