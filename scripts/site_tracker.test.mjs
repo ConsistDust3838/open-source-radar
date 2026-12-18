@@ -42,6 +42,16 @@ test("load ignores JSON that is not an object", () => {
   }
 });
 
+test("load drops entries that are not objects or have an unknown status", () => {
+  const raw = JSON.stringify({
+    [ONE]: { status: "pr", repo: "a/one", title: "Fix typo", updated: "2026-12-17" },
+    [TWO]: { status: "shipped" },
+    "https://github.com/c/three/issues/3": "claimed",
+    "https://github.com/d/four/issues/4": null,
+  });
+  assert.deepEqual(Object.keys(load(storage({ "radar-tracked-issues": raw }))), [ONE]);
+});
+
 test("track starts an issue as claimed without mutating the input", () => {
   const state = {};
   const next = track(state, issue, "2026-12-18");

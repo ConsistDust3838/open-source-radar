@@ -14,7 +14,13 @@
   function load(storage) {
     try {
       const state = JSON.parse(storage.getItem(KEY) || "{}");
-      return isPlainObject(state) ? state : {};
+      if (!isPlainObject(state)) return {};
+      // Drop entries a hand edit or an older version left behind, so the UI only sees known statuses.
+      const clean = {};
+      for (const [url, entry] of Object.entries(state)) {
+        if (isPlainObject(entry) && STATUSES.includes(entry.status)) clean[url] = entry;
+      }
+      return clean;
     } catch (e) {
       return {};
     }
